@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S3 Cloud Uploader | Secure File Storage</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            --glass-bg: rgba(255, 255, 255, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.2);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top right, #f8fafc, #e2e8f0);
+            min-height: 100vh;
+            color: #1e293b;
+            padding: 2rem 0;
+        }
+
+        .main-container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+
+        .card-premium {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .header-section {
+            background: var(--primary-gradient);
+            padding: 3rem 2rem;
+            color: white;
+            text-align: center;
+        }
+
+        .upload-area {
+            border: 2px dashed #cbd5e1;
+            border-radius: 16px;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: #f8fafc;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #6366f1;
+            background: #f1f5f9;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #6366f1;
+            margin-bottom: 1rem;
+        }
+
+        .btn-upload {
+            background: var(--primary-gradient);
+            border: none;
+            color: white;
+            padding: 0.8rem 2.5rem;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-upload:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.4);
+        }
+
+        .file-list-item {
+            border-bottom: 1px solid #f1f5f9;
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .file-list-item:last-child {
+            border-bottom: none;
+        }
+
+        .file-icon {
+            font-size: 1.5rem;
+            margin-right: 1rem;
+            color: #64748b;
+        }
+
+        .progress {
+            height: 8px;
+            border-radius: 4px;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .badge-size {
+            background: #f1f5f9;
+            color: #64748b;
+            font-weight: 400;
+        }
+
+        #fileListContainer {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <div class="card-premium animate-fade-in">
+        <div class="header-section">
+            <h1 class="display-5 fw-bold mb-2">Cloud Uploader</h1>
+            <p class="lead mb-0 opacity-75">Securely store your files in AWS S3</p>
+        </div>
+
+        <div class="card-body p-4 p-md-5">
+            <!-- Upload Form -->
+            <form id="uploadForm">
+                <div class="upload-area" id="dropArea">
+                    <i class="bi bi-cloud-arrow-up upload-icon"></i>
+                    <h4 class="fw-semibold">Select files or drag & drop</h4>
+                    <p class="text-muted small">Images, Documents, PDFs up to 10MB</p>
+                    <input type="file" id="fileInput" name="files" multiple hidden>
+                    <button type="button" class="btn btn-outline-primary btn-sm mt-2" onclick="document.getElementById('fileInput').click()">Browse Files</button>
+                </div>
+                
+                <div id="selectedFiles" class="mt-3 text-muted small"></div>
+
+                <div class="progress mb-3">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%"></div>
+                </div>
+
+                <div class="d-grid mt-4">
+                    <button type="submit" class="btn btn-upload" id="submitBtn">
+                        <i class="bi bi-cloud-upload me-2"></i> Upload to Cloud
+                    </button>
+                </div>
+            </form>
+
+            <hr class="my-5 opacity-25">
+
+            <!-- File List Section -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="h4 fw-bold mb-0">Storage Explorer</h3>
+                <button class="btn btn-light btn-sm rounded-pill px-3" id="refreshBtn">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                </button>
+            </div>
+
+            <div id="fileListContainer" class="rounded-3 border">
+                <div class="p-5 text-center text-muted" id="emptyState">
+                    <i class="bi bi-folder2-open display-4 mb-2"></i>
+                    <p>No files found in storage</p>
+                </div>
+                <div id="fileList"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="text-center mt-4 text-muted small">
+        <p>&copy; 2024 S3 Cloud Uploader. All rights reserved.</p>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const uploadForm = document.getElementById('uploadForm');
+    const fileInput = document.getElementById('fileInput');
+    const dropArea = document.getElementById('dropArea');
+    const fileList = document.getElementById('fileList');
+    const emptyState = document.getElementById('emptyState');
+    const progressBar = document.querySelector('.progress');
+    const progressBarInner = document.querySelector('.progress-bar');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const selectedFilesDiv = document.getElementById('selectedFiles');
+
+    // Drag and Drop Logic
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropArea.addEventListener(eventName, () => dropArea.classList.add('dragover'), false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, () => dropArea.classList.remove('dragover'), false);
+    });
+
+    dropArea.addEventListener('drop', handleDrop, false);
+
+    function handleDrop(e) {
+        let dt = e.dataTransfer;
+        let files = dt.files;
+        fileInput.files = files;
+        updateSelectedFilesDisplay();
+    }
+
+    fileInput.addEventListener('change', updateSelectedFilesDisplay);
+
+    function updateSelectedFilesDisplay() {
+        const count = fileInput.files.length;
+        if (count > 0) {
+            selectedFilesDiv.textContent = `${count} file(s) selected: ${Array.from(fileInput.files).map(f => f.name).join(', ')}`;
+        } else {
+            selectedFilesDiv.textContent = '';
+        }
+    }
+
+    // Upload Logic
+    uploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        if (fileInput.files.length === 0) {
+            alert('Please select at least one file.');
+            return;
+        }
+
+        const formData = new FormData();
+        for (let i = 0; i < fileInput.files.length; i++) {
+            formData.append('files', fileInput.files[i]);
+        }
+
+        progressBar.style.display = 'block';
+        progressBarInner.style.width = '0%';
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.disabled = true;
+
+        try {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/upload', true);
+
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable) {
+                    const percentComplete = (e.loaded / e.total) * 100;
+                    progressBarInner.style.width = percentComplete + '%';
+                }
+            };
+
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    const response = JSON.parse(xhr.responseText);
+                    alert('Upload successful!');
+                    uploadForm.reset();
+                    selectedFilesDiv.textContent = '';
+                    fetchFiles();
+                } else {
+                    const error = JSON.parse(xhr.responseText);
+                    alert('Error: ' + (error.error || 'Upload failed'));
+                }
+                progressBar.style.display = 'none';
+                submitBtn.disabled = false;
+            };
+
+            xhr.onerror = function() {
+                alert('An error occurred during upload.');
+                progressBar.style.display = 'none';
+                submitBtn.disabled = false;
+            };
+
+            xhr.send(formData);
+
+        } catch (err) {
+            console.error(err);
+            alert('An unexpected error occurred.');
+            progressBar.style.display = 'none';
+            submitBtn.disabled = false;
+        }
+    });
+
+    // Fetch Files Logic
+    async function fetchFiles() {
+        try {
+            const response = await fetch('/files');
+            const data = await response.json();
+            
+            if (data.files && data.files.length > 0) {
+                emptyState.style.display = 'none';
+                fileList.innerHTML = data.files.map(file => `
+                    <div class="file-list-item">
+                        <div class="d-flex align-items-center overflow-hidden">
+                            <i class="bi ${getFileIcon(file.key)} file-icon"></i>
+                            <div class="text-truncate">
+                                <div class="fw-semibold text-truncate" title="${file.key}">${file.key.split('_').slice(1).join('_') || file.key}</div>
+                                <div class="text-muted small">${new Date(file.last_modified).toLocaleString()}</div>
+                            </div>
+                        </div>
+                        <span class="badge badge-size rounded-pill ms-2">${formatBytes(file.size)}</span>
+                    </div>
+                `).join('');
+            } else {
+                emptyState.style.display = 'block';
+                fileList.innerHTML = '';
+            }
+        } catch (err) {
+            console.error('Failed to fetch files:', err);
+        }
+    }
+
+    function getFileIcon(filename) {
+        const ext = filename.split('.').pop().toLowerCase();
+        if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) return 'bi-file-earmark-image';
+        if (['pdf'].includes(ext)) return 'bi-file-earmark-pdf';
+        if (['doc', 'docx'].includes(ext)) return 'bi-file-earmark-word';
+        if (['xls', 'xlsx'].includes(ext)) return 'bi-file-earmark-excel';
+        if (['zip', 'rar'].includes(ext)) return 'bi-file-earmark-zip';
+        return 'bi-file-earmark-text';
+    }
+
+    function formatBytes(bytes, decimals = 2) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const dm = decimals < 0 ? 0 : decimals;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+
+    refreshBtn.addEventListener('click', fetchFiles);
+
+    // Initial load
+    fetchFiles();
+</script>
+
+</body>
+</html>
